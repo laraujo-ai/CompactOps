@@ -1,0 +1,12 @@
+install:
+	pip install -e ".[dev]"
+
+test:
+	pytest tests/ -v
+
+lint:
+	ruff check . --fix
+	ruff format .
+
+type-check:
+	mypy src/
