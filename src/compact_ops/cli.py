@@ -1,44 +1,53 @@
 import argparse
 import sys
-from pathlib import Path
-from loguru import logger
 
-from compact_ops.utils import load_user_preprocessing_func
-from compact_ops.quantization import quantize_qdq, CalibrationDataReader
+from compact_ops.pipelines import PIPELINE_REGISTRY
 
-def optimize_pipeline(args):
-    logger.info(f"Initializing optimization pipeline for : {args.input}")
-    
-    if not Path(args.input).exists():
-        logger.error("Model file not found!")
-        sys.exit(1)
 
-    logger.info("Executing Calibration and QDQ quantization...")
-    
-    preprocessing_func = load_user_preprocessing_func(args.exp_file)
-    data_reader = CalibrationDataReader(args.calib_dir, preprocessing_func)
-    quantize_qdq(args.input, args.output, data_reader)
+def create_argument_parser() -> argparse.ArgumentParser:
+    """Create and configure the main argument parser.
 
-    logger.success(f"Model saved to: {args.output}")
+    Returns:
+        Configured ArgumentParser with all registered subcommands.
+    """
+    parser = argparse.ArgumentParser(
+        prog="compactops",
+        description="CompactOps CLI - ONNX Model Optimizer and Quantizer",
+    )
 
-def main():
-    parser = argparse.ArgumentParser(description="CompactOps CLI - Ferramenta de Otimização de Modelos")
-    
-    subparsers = parser.add_subparsers(dest="command", help="Comandos disponíveis")
+    subparsers = parser.add_subparsers(
+        dest="command",
+        title="commands",
+        description="Available optimization commands",
+        required=True,
+    )
 
-    parser_opt = subparsers.add_parser("optimize", help="Roda a pipeline de quantização para TensorRT")
-    parser_opt.add_argument("-i", "--input", required=True, help="Caminho do modelo ONNX (FP32)")
-    parser_opt.add_argument("-o", "--output", required=True, help="Caminho de saída para o ONNX Quantizado")
-    parser_opt.add_argument("--calib-dir", required=True, help="Pasta com imagens para calibração")
-    parser_opt.add_argument("--target", choices=["orin", "xavier", "desktop"], default="orin", help="Target de hardware")
-    parser_opt.add_argument("--exp_file", required=True, help="A path to a file that holds your preprocessing function for the model")
-    
+    for command_name, pipeline in PIPELINE_REGISTRY.items():
+        subparser = subparsers.add_parser(
+            command_name,
+            help=pipeline.help_text,
+        )
+        pipeline.configure_arguments(subparser)
+
+    return parser
+
+
+def main() -> None:
+    """Main entry point for the CompactOps CLI.
+
+    Parses command-line arguments and dispatches to the appropriate
+    pipeline based on the selected command.
+    """
+    parser = create_argument_parser()
     args = parser.parse_args()
 
-    if args.command == "optimize":
-        optimize_pipeline(args)
-    else:
+    pipeline = PIPELINE_REGISTRY.get(args.command)
+    if pipeline is None:
         parser.print_help()
+        sys.exit(1)
+
+    pipeline.execute(args)
+
 
 if __name__ == "__main__":
     main()

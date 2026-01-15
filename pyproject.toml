@@ -2,7 +2,6 @@
 requires = ["hatchling"]
 build-backend = "hatchling.build"
 
-
 [project]
 name = "CompactOps"
 version = "0.1.0"
@@ -15,7 +14,8 @@ dependencies = [
     "numpy>=1.21",
     "onnx>=1.14.0",
     "loguru",
-    "torch"
+    "torch",
+    "opencv-python"
 ]
 
 [project.optional-dependencies]
@@ -38,3 +38,6 @@ select = ["E", "F", "I"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/compact_ops"]
+
+[project.scripts]
+compactops = "compact_ops.cli:main"
